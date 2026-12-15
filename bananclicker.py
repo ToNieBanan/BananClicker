@@ -10,9 +10,7 @@ import sys
 import threading
 import time
 
-VERSION = "1.0"
-MIN_INTERVAL = 0.01
-MAX_INTERVAL = 10.0
+VERSION = "1.1"
 
 # Mapa nazw klawiszy tkinter -> kod wirtualny Windows (VK)
 KEY_VK = {}
@@ -20,29 +18,45 @@ for _c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
     KEY_VK[_c] = ord(_c)
 for _d in "0123456789":
     KEY_VK[_d] = ord(_d)
-for _i in range(1, 13):
+for _i in range(1, 25):
     KEY_VK[f"F{_i}"] = 0x6F + _i
+for _d in range(10):
+    KEY_VK[f"KP_{_d}"] = 0x60 + _d
 KEY_VK.update({
-    "SPACE": 0x20, "ENTER": 0x0D, "TAB": 0x09, "ESCAPE": 0x1B,
-    "SHIFT": 0x10, "CONTROL": 0x11, "ALT": 0x12,
+    "SPACE": 0x20, "ENTER": 0x0D, "KP_ENTER": 0x0D, "TAB": 0x09,
+    "ESCAPE": 0x1B, "SHIFT": 0x10, "SHIFT_L": 0xA0, "SHIFT_R": 0xA1,
+    "CONTROL": 0x11, "CONTROL_L": 0xA2, "CONTROL_R": 0xA3,
+    "ALT": 0x12, "ALT_L": 0xA4, "ALT_R": 0xA5,
     "LEFT": 0x25, "UP": 0x26, "RIGHT": 0x27, "DOWN": 0x28,
     "HOME": 0x24, "END": 0x23, "PRIOR": 0x21, "NEXT": 0x22,
     "INSERT": 0x2D, "DELETE": 0x2E, "BACKSPACE": 0x08,
-    "CAPS_LOCK": 0x14, "NUM_LOCK": 0x90,
+    "CAPS_LOCK": 0x14, "NUM_LOCK": 0x90, "SCROLL_LOCK": 0x91,
+    "PAUSE": 0x13, "PRINT": 0x2A, "SYS_REQ": 0x2C,
+    "SUPER_L": 0x5B, "SUPER_R": 0x5C, "WIN_L": 0x5B, "WIN_R": 0x5C,
+    "MENU": 0x5D,
+    "KP_MULTIPLY": 0x6A, "KP_ADD": 0x6B, "KP_SUBTRACT": 0x6D,
+    "KP_DECIMAL": 0x6E, "KP_DIVIDE": 0x6F, "KP_SEPARATOR": 0x6C,
+    "MINUS": 0xBD, "EQUAL": 0xBB, "BRACKETLEFT": 0xDB,
+    "BRACKETRIGHT": 0xDD, "BACKSLASH": 0xDC, "SEMICOLON": 0xBA,
+    "APOSTROPHE": 0xDE, "COMMA": 0xBC, "PERIOD": 0xBE,
+    "SLASH": 0xBF, "GRAVE": 0xC0,
 })
 
 
-def clamp_interval(value):
-    """Ogranicz interwał do zakresu 0,01–10 s."""
+def parse_interval(value):
+    """Interwał: dowolna dodatnia liczba sekund, bez zakresu od–do."""
     try:
-        v = float(str(value).replace(",", "."))
+        v = float(str(value).strip().replace(",", "."))
     except (TypeError, ValueError):
         return None
-    return max(MIN_INTERVAL, min(MAX_INTERVAL, v))
+    if v != v or v in (float("inf"), float("-inf")) or v <= 0:
+        return None
+    return v
 
 
 def format_interval(v):
-    return f"{v:.2f} s".replace(".", ",")
+    text = f"{v:.6f}".rstrip("0").rstrip(".")
+    return f"{text} s".replace(".", ",")
 
 
 def key_name_to_vk(name):
@@ -81,7 +95,7 @@ class Clicker:
         return self.enabled
 
     def set_interval(self, value):
-        v = clamp_interval(value)
+        v = parse_interval(value)
         if v is not None:
             self.interval = v
         return self.interval
@@ -109,7 +123,7 @@ class Clicker:
                 click_left()
                 self.clicks += 1
                 next_click = now + self.interval
-            time.sleep(0.005)
+            time.sleep(min(0.005, self.interval / 2) if self.enabled else 0.005)
 
     def start(self):
         threading.Thread(target=self.run, daemon=True).start()
@@ -120,11 +134,13 @@ class Clicker:
 
 def self_test():
     c = Clicker()
-    assert clamp_interval(0.001) == MIN_INTERVAL
-    assert clamp_interval(99) == MAX_INTERVAL
-    assert clamp_interval("0,05") == 0.05
-    assert clamp_interval("abc") is None
-    assert c.set_interval(10) == 10.0
+    assert parse_interval(0.001) == 0.001
+    assert parse_interval(60) == 60.0
+    assert parse_interval("0,05") == 0.05
+    assert parse_interval("abc") is None
+    assert parse_interval(0) is None
+    assert parse_interval(-5) is None
+    assert c.set_interval(60) == 60.0
     assert c.set_interval(0.01) == 0.01
     assert key_name_to_vk("Y") == ord("Y")
     assert key_name_to_vk("F8") == 0x77
@@ -133,6 +149,10 @@ def self_test():
     assert not c.set_bind("NIEISTNIEJE")
     assert c.toggle() is True and c.toggle() is False
     assert format_interval(0.01) == "0,01 s"
+    assert format_interval(60) == "60 s"
+    assert key_name_to_vk("minus") == 0xBD
+    assert key_name_to_vk("KP_5") == 0x65
+    assert key_name_to_vk("Shift_L") == 0xA0
     print("BananClicker self-test: OK")
     return 0
 
@@ -141,7 +161,6 @@ def main():
     if "--self-test" in sys.argv:
         return self_test()
     import tkinter as tk
-    from tkinter import ttk
 
     clicker = Clicker()
     root = tk.Tk()
@@ -203,33 +222,30 @@ def main():
                               bg="#1e1e2e", fg="#f9e2af")
     interval_label.pack()
 
-    def on_slider(v):
-        clicker.set_interval(float(v))
-        interval_label.config(text=format_interval(clicker.interval))
-        entry_var.set(f"{clicker.interval:.2f}")
-
-    slider = ttk.Scale(root, from_=MIN_INTERVAL, to=MAX_INTERVAL,
-                       orient="horizontal", length=320, command=on_slider)
-    slider.set(clicker.interval)
-    slider.pack(pady=6)
-
     row = tk.Frame(root, bg="#1e1e2e")
-    row.pack()
-    entry_var = tk.StringVar(value=f"{clicker.interval:.2f}")
-    tk.Entry(row, textvariable=entry_var, width=8,
-             font=("Segoe UI", 12), justify="center").pack(side="left", padx=4)
-    tk.Label(row, text="sekund (0,01 – 10)", bg="#1e1e2e",
-             fg="#a6adc8").pack(side="left")
+    row.pack(pady=8)
+    entry_var = tk.StringVar(value="0,1")
+    entry = tk.Entry(row, textvariable=entry_var, width=12,
+                     font=("Segoe UI", 14), justify="center")
+    entry.pack(side="left", padx=4)
+    tk.Label(row, text="sekund", bg="#1e1e2e",
+             fg="#a6adc8", font=("Segoe UI", 12)).pack(side="left")
 
     def apply_entry(*_):
-        v = clamp_interval(entry_var.get())
+        v = parse_interval(entry_var.get())
         if v is not None:
             clicker.set_interval(v)
-            slider.set(v)
-            interval_label.config(text=format_interval(v))
+            interval_label.config(text=format_interval(v), fg="#f9e2af")
+        else:
+            interval_label.config(
+                text="Wpisz liczbę większą od 0, np. 0,01 albo 60",
+                fg="#f38ba8")
 
+    entry.bind("<Return>", apply_entry)
     tk.Button(row, text="Ustaw", command=apply_entry, relief="flat",
               bg="#a6e3a1", fg="#1e1e2e", padx=14).pack(side="left", padx=6)
+    tk.Label(root, text="Wpisz dokładnie co ile chcesz, np. 0,01, 2 albo 60",
+             bg="#1e1e2e", fg="#a6adc8", font=("Segoe UI", 9)).pack()
 
     clicks_label = tk.Label(root, text="Kliknięć: 0", bg="#1e1e2e",
                             fg="#a6adc8", font=("Segoe UI", 10))
