@@ -6,6 +6,7 @@ bo klawisz jest sprawdzany przez GetAsyncKeyState w osobnym wątku.
 Kliknięcia myszy przez ctypes mouse_event (lewy przycisk).
 """
 import ctypes
+import os
 import sys
 import threading
 import time
@@ -41,6 +42,12 @@ KEY_VK.update({
     "APOSTROPHE": 0xDE, "COMMA": 0xBC, "PERIOD": 0xBE,
     "SLASH": 0xBF, "GRAVE": 0xC0,
 })
+
+
+def icon_path():
+    """Ścieżka do ikony: obok skryptu albo w paczce PyInstallera (_MEIPASS)."""
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, "bananclicker.ico")
 
 
 def parse_interval(value):
@@ -150,6 +157,7 @@ def self_test():
     assert c.toggle() is True and c.toggle() is False
     assert format_interval(0.01) == "0,01 s"
     assert format_interval(60) == "60 s"
+    assert os.path.basename(icon_path()) == "bananclicker.ico"
     assert key_name_to_vk("minus") == 0xBD
     assert key_name_to_vk("KP_5") == 0x65
     assert key_name_to_vk("Shift_L") == 0xA0
@@ -165,6 +173,11 @@ def main():
     clicker = Clicker()
     root = tk.Tk()
     root.title("BananClicker")
+    try:
+        if os.path.exists(icon_path()):
+            root.iconbitmap(icon_path())
+    except Exception:
+        pass  # ikona jest dodatkiem, brak nie może psuć aplikacji
     root.geometry("420x420")
     root.resizable(False, False)
     root.configure(bg="#1e1e2e")

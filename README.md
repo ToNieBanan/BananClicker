@@ -2,6 +2,16 @@
 
 Auto clicker na Windows (jeden plik `BananClicker.exe`).
 
+![Ikona BananClicker](bananclicker.png)
+
+Ikona aplikacji to szybko klikany kursor myszki z błyskiem kliknięcia
+i bananem obok. Jest w plikach `bananclicker.ico` (rozmiary 16–256)
+i `bananclicker.png` (1024x1024), generowana programowo skryptem
+`make_icon.py`. Exe ma ją podpiętą w PyInstallerze (`--icon`),
+a okno aplikacji pokazuje ją na pasku tytułu.
+
+![Podgląd aplikacji](podglad-aplikacji.png)
+
 ## Jak używać
 
 1. Pobierz `BananClicker.exe` z Releases v1.0 i uruchom.
