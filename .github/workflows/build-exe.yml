@@ -1,0 +1,42 @@
+name: Build BananClicker.exe
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: bananclicker-build
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install PyInstaller
+        run: pip install pyinstaller==6.11.1
+      - name: Self-test
+        run: python bananclicker.py --self-test
+      - name: Build exe
+        run: pyinstaller --onefile --windowed --name BananClicker bananclicker.py
+      - name: Test exe launch
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist/BananClicker.exe -ArgumentList '--self-test' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "exe self-test failed: $($p.ExitCode)" }
+          if ((Get-Item dist/BananClicker.exe).Length -lt 1MB) { throw "exe too small" }
+      - name: Publish to Releases v1.0
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0
+          name: BananClicker v1.0
+          files: dist/BananClicker.exe
+          body: |
+            BananClicker — auto clicker z globalnym bindem.
+            Pobierz BananClicker.exe, ustaw bind (np. Y albo F8),
+            ustaw co ile ma klikać (0,01–10 s) i naciśnij bind,
+            żeby włączyć/wyłączyć. Działa też po zminimalizowaniu.
