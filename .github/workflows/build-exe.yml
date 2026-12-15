@@ -22,7 +22,7 @@ jobs:
       - name: Self-test
         run: python bananclicker.py --self-test
       - name: Build exe
-        run: pyinstaller --onefile --windowed --name BananClicker bananclicker.py
+        run: pyinstaller --onefile --windowed --name BananClicker --icon bananclicker.ico --add-data "bananclicker.ico;." bananclicker.py
       - name: Test exe launch
         shell: pwsh
         run: |
@@ -38,5 +38,5 @@ jobs:
           body: |
             BananClicker — auto clicker z globalnym bindem.
             Pobierz BananClicker.exe, ustaw bind (np. Y albo F8),
-            ustaw co ile ma klikać (0,01–10 s) i naciśnij bind,
+            ustaw co ile ma klikać (wpisz ile chcesz, np. 0,01 albo 60 s) i naciśnij bind,
             żeby włączyć/wyłączyć. Działa też po zminimalizowaniu.
